@@ -70,7 +70,7 @@ services:
           - redis
 
   tyyoj-backend:
-    image: ghcr.io/${TYYOJ_GHCR_OWNER:-toiyeuyuriiiiionlinejudge}/tyyoj-backend:${TYYOJ_IMAGE_TAG:-latest}
+    image: ghcr.io/toiyeuyuriiiiionlinejudge/tyyoj-backend:latest
     container_name: tyyoj-backend-prod
     env_file:
       - ./.env.production
@@ -154,7 +154,7 @@ services:
 
   tyyoj-ide-runner:
     profiles: ["image-build"]
-    image: ghcr.io/${TYYOJ_GHCR_OWNER:-toiyeuyuriiiiionlinejudge}/tyyoj-ide-runner:${TYYOJ_IMAGE_TAG:-latest}
+    image: ghcr.io/toiyeuyuriiiiionlinejudge/tyyoj-ide-runner:latest
     container_name: tyyoj-ide-runner-prod
     restart: unless-stopped
     read_only: true
@@ -185,7 +185,7 @@ services:
 
   tyyoj-judge:
     profiles: ["image-build"]
-    image: ghcr.io/${TYYOJ_GHCR_OWNER:-toiyeuyuriiiiionlinejudge}/tyyoj-judge:${TYYOJ_IMAGE_TAG:-latest}
+    image: ghcr.io/toiyeuyuriiiiionlinejudge/tyyoj-judge:latest
     container_name: tyyoj-judge-prod
     restart: unless-stopped
     read_only: true

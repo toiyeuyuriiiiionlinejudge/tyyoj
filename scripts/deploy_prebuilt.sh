@@ -146,14 +146,13 @@ _require_secret "TYYOJ_CLOUDFLARED_ENCRYPTION_KEY" "${TYYOJ_CLOUDFLARED_ENCRYPTI
 _require_secret "CAMO_KEY"                         "${CAMO_KEY:-}"
 
 export TYYOJ_GHCR_OWNER="${TYYOJ_GHCR_OWNER:-toiyeuyuriiiiionlinejudge}"
-export TYYOJ_IMAGE_TAG="${TYYOJ_IMAGE_TAG:-latest}"
 export TYYOJ_HTTP_BIND="${TYYOJ_HTTP_BIND:-127.0.0.1}"
 export TYYOJ_HTTP_PORT="${TYYOJ_HTTP_PORT:-7729}"
 export TYYOJ_BRIDGE_BIND="${TYYOJ_BRIDGE_BIND:-127.0.0.1}"
 export TYYOJ_BRIDGE_PORT="${TYYOJ_BRIDGE_PORT:-9999}"
 SRC_REF="${TYYOJ_SRC_REF:-main}"
 
-echo "=== TYYOJ PREBUILT DEPLOY (HTTP=${TYYOJ_HTTP_BIND}:${TYYOJ_HTTP_PORT}, BRIDGE=${TYYOJ_BRIDGE_BIND}:${TYYOJ_BRIDGE_PORT}, TAG=${TYYOJ_IMAGE_TAG}) ==="
+echo "=== TYYOJ PREBUILT DEPLOY (HTTP=${TYYOJ_HTTP_BIND}:${TYYOJ_HTTP_PORT}, BRIDGE=${TYYOJ_BRIDGE_BIND}:${TYYOJ_BRIDGE_PORT}, TAG=latest) ==="
 
 # Host tool checks (explicitly NO Rust/Cargo required)
 for cmd in git podman podman-compose node npm python3 curl; do
@@ -224,13 +223,13 @@ for vol in pg_data redis_data problems_data media_data avatars_data cloudflared_
   podman volume exists "tyyoj_${vol}" 2>/dev/null || podman volume create "tyyoj_${vol}" >/dev/null
 done
 
-# Pull prebuilt Rust images (GHCR) & build local Node/Static/Backup
-BACKEND_IMAGE="ghcr.io/${TYYOJ_GHCR_OWNER}/tyyoj-backend:${TYYOJ_IMAGE_TAG}"
-JUDGE_IMAGE="ghcr.io/${TYYOJ_GHCR_OWNER}/tyyoj-judge:${TYYOJ_IMAGE_TAG}"
-IDE_IMAGE="ghcr.io/${TYYOJ_GHCR_OWNER}/tyyoj-ide-runner:${TYYOJ_IMAGE_TAG}"
+# Pull prebuilt Rust images (GHCR :latest) & build local Node/Static/Backup
+BACKEND_IMAGE="ghcr.io/${TYYOJ_GHCR_OWNER}/tyyoj-backend:latest"
+JUDGE_IMAGE="ghcr.io/${TYYOJ_GHCR_OWNER}/tyyoj-judge:latest"
+IDE_IMAGE="ghcr.io/${TYYOJ_GHCR_OWNER}/tyyoj-ide-runner:latest"
 
 if [[ "$PULL_IMAGES" -eq 1 ]]; then
-  echo "Pulling prebuilt Rust OCI images from GHCR (tag=${TYYOJ_IMAGE_TAG})..."
+  echo "Pulling prebuilt Rust OCI images from GHCR (:latest)..."
   for img in "$BACKEND_IMAGE" "$JUDGE_IMAGE" "$IDE_IMAGE"; do
     _run_quietable "podman pull $img" podman pull "$img"
   done

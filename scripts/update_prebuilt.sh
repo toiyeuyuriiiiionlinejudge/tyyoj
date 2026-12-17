@@ -5,8 +5,6 @@
 #              verifies /api/v2/health, and prunes dangling Podman images.
 set -euo pipefail
 
-TAG_OVERRIDE=""
-SAVE_TAG=0
 PULL_SELF=0
 PULL_SUBREPOS=1
 PULL_IMAGES=1
@@ -23,12 +21,10 @@ Updates a Prebuilt TYYOJ deployment safely:
   1. Merges new keys from .env.production.example without touching existing secrets/values.
   2. Refreshes lightweight HTTPS frontend/Node/docs repos (unless --no-subrepo-pull).
   3. Runs an on-demand pre-migration backup via tyyoj-backup-prod (unless --skip-backup/--skip-migrate).
-  4. Pulls prebuilt Rust GHCR images and redeploys local npm + container stack.
+  4. Pulls `:latest` prebuilt Rust GHCR images and redeploys local npm + container stack.
   5. Verifies /api/v2/health and prunes unused dangling Podman images (unless --no-prune).
 
 Options:
-  --tag <vX.Y.Z|latest>  Use a specific GHCR Rust image tag for this update
-  --save-tag             Persist --tag cleanly into .env.production (requires --tag)
   --pull-self            Run `git pull --ff-only origin main` on this tyyoj repo first
   --no-subrepo-pull      Skip updating ./sources/{tyyoj-frontend,realtime,media,docs}
   --no-pull              Skip `podman pull` of GHCR Rust images
@@ -44,19 +40,6 @@ EOF
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --tag)
-      [[ $# -ge 2 ]] || { echo "Missing value for --tag" >&2; exit 2; }
-      TAG_OVERRIDE="$2"
-      shift 2
-      ;;
-    --tag=*)
-      TAG_OVERRIDE="${1#*=}"
-      shift
-      ;;
-    --save-tag)
-      SAVE_TAG=1
-      shift
-      ;;
     --pull-self)
       PULL_SELF=1
       shift
@@ -102,11 +85,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ "$SAVE_TAG" -eq 1 && -z "$TAG_OVERRIDE" ]]; then
-  echo "ERROR: --save-tag requires --tag <tag>." >&2
-  exit 2
-fi
-
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 SOURCES_DIR="$REPO_DIR/sources"
@@ -129,11 +107,11 @@ if [[ "$PULL_SELF" -eq 1 ]]; then
   git -C "$REPO_DIR" pull --ff-only origin main
 fi
 
-MERGE_ARGS=("$ENV_EXAMPLE" "$ENV_FILE")
-if [[ "$SAVE_TAG" -eq 1 && -n "$TAG_OVERRIDE" ]]; then
-  MERGE_ARGS+=("--set" "TYYOJ_IMAGE_TAG=${TAG_OVERRIDE}")
+python3 "$SCRIPT_DIR/merge_env.py" "$ENV_EXAMPLE" "$ENV_FILE"
+
+if grep -qE '^[[:space:]]*TYYOJ_IMAGE_TAG=' "$ENV_FILE" 2>/dev/null; then
+  echo "[info] Legacy TYYOJ_IMAGE_TAG detected in .env.production; Prebuilt tracks :latest automatically (no manual tag needed)."
 fi
-python3 "$SCRIPT_DIR/merge_env.py" "${MERGE_ARGS[@]}"
 
 eval "$(python3 - "$ENV_FILE" <<'PYEOF'
 import pathlib, re, shlex, sys
@@ -152,9 +130,6 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
 PYEOF
 )"
 
-if [[ -n "$TAG_OVERRIDE" ]]; then
-  export TYYOJ_IMAGE_TAG="$TAG_OVERRIDE"
-fi
 SRC_REF="${TYYOJ_SRC_REF:-main}"
 
 if [[ "$PULL_SUBREPOS" -eq 1 ]]; then
