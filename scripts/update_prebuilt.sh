@@ -32,10 +32,22 @@ SOURCES_DIR="$REPO_DIR/sources"
 ENV_FILE="$REPO_DIR/.env.production"
 
 if [[ -f "$ENV_FILE" ]]; then
-  set -a
-  # shellcheck source=/dev/null
-  source "$ENV_FILE"
-  set +a
+  eval "$(python3 - "$ENV_FILE" <<'PYEOF'
+import pathlib, re, shlex, sys
+for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+    s = line.strip()
+    if not s or s.startswith("#") or "=" not in s:
+        continue
+    k, v = s.split("=", 1)
+    k = k.strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):
+        continue
+    v = v.strip()
+    if len(v) >= 2 and ((v[0] == '"' and v[-1] == '"') or (v[0] == "'" and v[-1] == "'")):
+        v = v[1:-1]
+    print(f"export {k}={shlex.quote(v)}")
+PYEOF
+)"
 fi
 SRC_REF="${TYYOJ_SRC_REF:-main}"
 
