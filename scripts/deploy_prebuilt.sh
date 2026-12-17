@@ -308,7 +308,7 @@ if [[ "$SKIP_MIGRATE" -eq 1 ]]; then
 else
   echo "Running PostgreSQL migrations via prebuilt tyyoj-backend..."
   _run_quietable "SQLx migrations" \
-    podman-compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps tyyoj-backend /app/tyyoj-backend --migrate-only
+    podman-compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps -T tyyoj-backend /app/tyyoj-backend --migrate-only </dev/null
   echo "[ok] Migrations complete"
 
   OWNER_BOOTSTRAPPED="$(podman exec tyyoj-postgres-prod psql -U tyyoj -d tyyoj -Atc \
@@ -325,7 +325,7 @@ else
 
   echo "Running production baseline seed..."
   _run_quietable "Baseline seed" \
-    podman-compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps tyyoj-backend /app/tyyoj-backend --seed-only
+    podman-compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps -T tyyoj-backend /app/tyyoj-backend --seed-only </dev/null
   echo "[ok] Baseline seed complete"
 fi
 
