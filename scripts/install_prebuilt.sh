@@ -80,76 +80,94 @@ done
 
 if [[ ! -f "$ENV_FILE" ]]; then
   umask 077
-  http_bind="${TYYOJ_HTTP_BIND:-127.0.0.1}"
-  http_port="${TYYOJ_HTTP_PORT:-7729}"
-  bridge_bind="${TYYOJ_BRIDGE_BIND:-127.0.0.1}"
-  bridge_port="${TYYOJ_BRIDGE_PORT:-9999}"
-  public_host="$http_bind"
-  if [[ "$public_host" == "0.0.0.0" ]]; then public_host="127.0.0.1"; fi
-  public_url="${TYYOJ_PUBLIC_URL:-http://${public_host}:${http_port}}"
-  media_url="${MEDIA_BASE_URL:-$public_url}"
-  ghcr_owner="${TYYOJ_GHCR_OWNER:-toiyeuyuriiiiionlinejudge}"
-  image_tag="${TYYOJ_IMAGE_TAG:-latest}"
+  python3 - "$REPO_DIR/.env.production.example" "$ENV_FILE" <<'PYEOF'
+import os, pathlib, re, secrets, sys
 
-  pg_pw="${TYYOJ_PG_PASSWORD:-$(openssl rand -hex 24)}"
-  redis_pw="${REDIS_PASSWORD:-$(openssl rand -hex 24)}"
-  owner_user="${INITIAL_OWNER_USERNAME:-owner}"
-  owner_email="${INITIAL_OWNER_EMAIL:-owner@example.com}"
-  owner_pw="${INITIAL_OWNER_PASSWORD:-$(openssl rand -hex 18)}"
+tpl = pathlib.Path(sys.argv[1]).read_text()
+out_path = pathlib.Path(sys.argv[2])
 
-  cat > "$ENV_FILE" <<EOF
-TYYOJ_GHCR_OWNER=${ghcr_owner}
-TYYOJ_IMAGE_TAG=${image_tag}
-TYYOJ_SRC_REF=${SRC_REF}
+http_bind = os.environ.get("TYYOJ_HTTP_BIND", "127.0.0.1").strip() or "127.0.0.1"
+http_port = os.environ.get("TYYOJ_HTTP_PORT", "7729").strip() or "7729"
+bridge_bind = os.environ.get("TYYOJ_BRIDGE_BIND", "127.0.0.1").strip() or "127.0.0.1"
+bridge_port = os.environ.get("TYYOJ_BRIDGE_PORT", "9999").strip() or "9999"
 
-TYYOJ_ENV=production
-APP_ENV=production
-NODE_ENV=production
-RUST_LOG=${RUST_LOG:-info}
-TYYOJ_LOG_FORMAT=${TYYOJ_LOG_FORMAT:-json}
+pub_domain = os.environ.get("TYYOJ_PUBLIC_DOMAIN", "").strip()
+if not pub_domain:
+    pub_domain = f"127.0.0.1:{http_port}" if http_bind in ("127.0.0.1", "0.0.0.0", "localhost") else f"{http_bind}:{http_port}"
 
-TYYOJ_HTTP_BIND=${http_bind}
-TYYOJ_HTTP_PORT=${http_port}
-TYYOJ_BRIDGE_BIND=${bridge_bind}
-TYYOJ_BRIDGE_PORT=${bridge_port}
+pub_scheme = os.environ.get("TYYOJ_PUBLIC_SCHEME", "").strip()
+if not pub_scheme:
+    pub_scheme = "http" if pub_domain.startswith(("localhost", "127.0.0.1", "[::1]")) else "https"
 
-TYYOJ_PG_PASSWORD=${pg_pw}
-TYYOJ_DATABASE_URL=postgres://tyyoj:${pg_pw}@postgres:5432/tyyoj
+pub_base = os.environ.get("TYYOJ_PUBLIC_BASE_URL", "").strip() or f"{pub_scheme}://{pub_domain}"
+pg_pw = os.environ.get("TYYOJ_PG_PASSWORD", "").strip() or secrets.token_hex(24)
+redis_pw = os.environ.get("TYYOJ_REDIS_PASSWORD", os.environ.get("REDIS_PASSWORD", "")).strip() or secrets.token_hex(24)
+jwt_sec = os.environ.get("TYYOJ_JWT_SECRET", os.environ.get("TYYOJ_SESSION_SECRET", "")).strip() or secrets.token_hex(32)
+bridge_sec = os.environ.get("TYYOJ_BRIDGE_SECRET", os.environ.get("TYYOJ_BRIDGE_AUTH_KEY", "")).strip() or secrets.token_hex(32)
+camo_sec = os.environ.get("TYYOJ_CAMO_KEY", os.environ.get("CAMO_KEY", "")).strip() or secrets.token_hex(32)
+bcast_sec = os.environ.get("TYYOJ_INTERNAL_BROADCAST_SECRET", "").strip() or secrets.token_hex(32)
+ide_sec = os.environ.get("IDE_RUNNER_SECRET", "").strip() or secrets.token_hex(32)
+cf_sec = os.environ.get("TYYOJ_CLOUDFLARED_ENCRYPTION_KEY", "").strip() or secrets.token_hex(32)
 
-REDIS_PASSWORD=${redis_pw}
-TYYOJ_REDIS_URL=redis://:${redis_pw}@redis:6379/0
+owner_u = os.environ.get("TYYOJ_OWNER_USERNAME", os.environ.get("INITIAL_OWNER_USERNAME", "owner")).strip() or "owner"
+owner_e = os.environ.get("TYYOJ_OWNER_EMAIL", os.environ.get("INITIAL_OWNER_EMAIL", "owner@example.com")).strip() or "owner@example.com"
+owner_p = os.environ.get("TYYOJ_OWNER_PASSWORD", os.environ.get("INITIAL_OWNER_PASSWORD", "")).strip() or secrets.token_hex(18)
 
-TYYOJ_SESSION_SECRET=$(openssl rand -hex 32)
-TYYOJ_BRIDGE_AUTH_KEY=$(openssl rand -hex 32)
-TYYOJ_INTERNAL_BROADCAST_SECRET=$(openssl rand -hex 32)
-IDE_RUNNER_URL=http://tyyoj-ide-runner:8090
-IDE_RUNNER_SECRET=$(openssl rand -hex 32)
-TYYOJ_CLOUDFLARED_ENCRYPTION_KEY=$(openssl rand -hex 32)
-CAMO_KEY=$(openssl rand -hex 32)
+overrides = {
+    "TYYOJ_PUBLIC_DOMAIN": pub_domain,
+    "TYYOJ_PUBLIC_SCHEME": pub_scheme,
+    "TYYOJ_PUBLIC_BASE_URL": pub_base,
+    "TYYOJ_HTTP_BIND": http_bind,
+    "TYYOJ_HTTP_PORT": http_port,
+    "TYYOJ_BRIDGE_BIND": bridge_bind,
+    "TYYOJ_BRIDGE_PORT": bridge_port,
+    "TYYOJ_PG_PASSWORD": pg_pw,
+    "TYYOJ_DATABASE_URL": f"postgres://tyyoj:{pg_pw}@postgres:5432/tyyoj",
+    "TYYOJ_REDIS_PASSWORD": redis_pw,
+    "REDIS_PASSWORD": redis_pw,
+    "TYYOJ_REDIS_URL": f"redis://:{redis_pw}@redis:6379/0",
+    "TYYOJ_JWT_SECRET": jwt_sec,
+    "TYYOJ_SESSION_SECRET": jwt_sec,
+    "TYYOJ_BRIDGE_SECRET": bridge_sec,
+    "TYYOJ_BRIDGE_AUTH_KEY": bridge_sec,
+    "TYYOJ_INTERNAL_BROADCAST_SECRET": bcast_sec,
+    "IDE_RUNNER_SECRET": ide_sec,
+    "TYYOJ_CLOUDFLARED_ENCRYPTION_KEY": cf_sec,
+    "TYYOJ_CAMO_KEY": camo_sec,
+    "CAMO_KEY": camo_sec,
+    "TYYOJ_OWNER_USERNAME": owner_u,
+    "TYYOJ_OWNER_EMAIL": owner_e,
+    "TYYOJ_OWNER_PASSWORD": owner_p,
+    "INITIAL_OWNER_USERNAME": owner_u,
+    "INITIAL_OWNER_EMAIL": owner_e,
+    "INITIAL_OWNER_PASSWORD": owner_p,
+    "TYYOJ_GHCR_OWNER": os.environ.get("TYYOJ_GHCR_OWNER", "toiyeuyuriiiiionlinejudge"),
+    "TYYOJ_IMAGE_TAG": os.environ.get("TYYOJ_IMAGE_TAG", "v1.1.0"),
+    "TYYOJ_SRC_REF": os.environ.get("TYYOJ_SRC_REF", "main"),
+    "TYYOJ_PODMAN_SOCK": os.environ.get("TYYOJ_PODMAN_SOCK", f"/run/user/{os.getuid()}/podman/podman.sock"),
+    "TYYOJ_BACKUP_HOST_DIR": os.environ.get("TYYOJ_BACKUP_HOST_DIR", f"{pathlib.Path.home()}/backups/tyyoj"),
+}
 
-TYYOJ_PUBLIC_URL=${public_url}
-MEDIA_BASE_URL=${media_url}
+# Also propagate any TYYOJ_* overrides present in environment
+out_lines = []
+for line in tpl.splitlines():
+    m = re.match(r"^([A-Z0-9_]+)=(.*)$", line)
+    if m:
+        k, cur = m.group(1), m.group(2)
+        if k in overrides:
+            out_lines.append(f"{k}={overrides[k]}")
+        elif k in os.environ and os.environ[k].strip():
+            out_lines.append(f"{k}={os.environ[k].strip()}")
+        else:
+            out_lines.append(line)
+    else:
+        out_lines.append(line)
 
-TYYOJ_PROBLEMS_DIR=/var/problems
-TYYOJ_MEDIA_DIR=/var/lib/tyyoj/media
-TYYOJ_AVATARS_DIR=/var/lib/tyyoj/media/avatars
-TYYOJ_UPLOAD_TMP_DIR=/tmp/tyyoj_uploads
-TYYOJ_CLOUDFLARED_DIR=/var/lib/tyyoj/cloudflared
-TYYOJ_CLOUDFLARED_NETWORK=tyyoj-net-prod
-TYYOJ_PODMAN_BIN=podman
-TYYOJ_BACKUP_RETENTION_DAYS=${TYYOJ_BACKUP_RETENTION_DAYS:-7}
-BACKUP_ON_START=${BACKUP_ON_START:-false}
-TYYOJ_BACKUP_HOST_DIR=${TYYOJ_BACKUP_HOST_DIR:-$HOME/backups/tyyoj}
-TYYOJ_JUDGE_NAME=${TYYOJ_JUDGE_NAME:-tyyoj-judge-prod-1}
-
-INITIAL_OWNER_USERNAME=${owner_user}
-INITIAL_OWNER_EMAIL=${owner_email}
-INITIAL_OWNER_PASSWORD=${owner_pw}
-EOF
-  chmod 600 "$ENV_FILE"
-  echo "[ok] Generated hardened .env.production (0600) with random secrets"
-  echo "     Initial owner username: ${owner_user}"
-  echo "     Public URL: ${public_url}"
+out_path.write_text("\n".join(out_lines) + "\n")
+os.chmod(out_path, 0o600)
+print(f"[ok] Generated hardened .env.production (0600) for {pub_base}")
+print(f"     Initial owner username: {owner_u}")
+PYEOF
   if [[ "$NON_INTERACTIVE" -eq 0 ]]; then
     echo "Review .env.production and run ./scripts/deploy_prebuilt.sh when ready (continuing automatically now)."
   fi

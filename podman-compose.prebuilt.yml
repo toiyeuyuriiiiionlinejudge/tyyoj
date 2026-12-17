@@ -72,6 +72,8 @@ services:
   tyyoj-backend:
     image: ghcr.io/${TYYOJ_GHCR_OWNER:-toiyeuyuriiiiionlinejudge}/tyyoj-backend:${TYYOJ_IMAGE_TAG:-latest}
     container_name: tyyoj-backend-prod
+    env_file:
+      - ./.env.production
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -120,9 +122,11 @@ services:
       INITIAL_OWNER_USERNAME: ${INITIAL_OWNER_USERNAME:-owner}
       INITIAL_OWNER_EMAIL: ${INITIAL_OWNER_EMAIL:-owner@example.com}
       INITIAL_OWNER_PASSWORD: ${INITIAL_OWNER_PASSWORD}
+      TYYOJ_FRONTEND_DIST_DIR: /srv/tyyoj/frontend/dist
     ports:
       - "${TYYOJ_BRIDGE_BIND:-127.0.0.1}:${TYYOJ_BRIDGE_PORT:-9999}:9999"
     volumes:
+      - ./runtime/frontend-dist:/srv/tyyoj/frontend/dist:ro,Z
       - problems_data:/var/problems:Z
       - media_data:/var/lib/tyyoj/media:Z
       - avatars_data:/var/lib/tyyoj/media/avatars:Z
@@ -366,12 +370,14 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      TZ: Asia/Ho_Chi_Minh
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
       PGHOST: postgres
       PGPORT: 5432
       PGUSER: tyyoj
       PGDATABASE: tyyoj
       TYYOJ_PG_PASSWORD: ${TYYOJ_PG_PASSWORD}
+      TYYOJ_BACKUP_SCHEDULE_HOUR: ${TYYOJ_BACKUP_SCHEDULE_HOUR:-3}
+      TYYOJ_BACKUP_SCHEDULE_MINUTE: ${TYYOJ_BACKUP_SCHEDULE_MINUTE:-0}
       TYYOJ_BACKUP_RETENTION_DAYS: ${TYYOJ_BACKUP_RETENTION_DAYS:-7}
       BACKUP_ON_START: ${BACKUP_ON_START:-false}
     volumes:
