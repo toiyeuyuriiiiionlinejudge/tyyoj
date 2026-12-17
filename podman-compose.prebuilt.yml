@@ -123,6 +123,8 @@ services:
       INITIAL_OWNER_EMAIL: ${INITIAL_OWNER_EMAIL:-owner@example.com}
       INITIAL_OWNER_PASSWORD: ${INITIAL_OWNER_PASSWORD}
       TYYOJ_FRONTEND_DIST_DIR: /srv/tyyoj/frontend/dist
+      TYYOJ_DEFAULT_MATH_ENGINE: ${TYYOJ_DEFAULT_MATH_ENGINE:-katex}
+      TYYOJ_MEDIA_MATH_ENGINE: ${TYYOJ_MEDIA_MATH_ENGINE:-mathjax}
     ports:
       - "${TYYOJ_BRIDGE_BIND:-127.0.0.1}:${TYYOJ_BRIDGE_PORT:-9999}:9999"
     volumes:
@@ -264,6 +266,7 @@ services:
       TYYOJ_REDIS_URL: ${TYYOJ_REDIS_URL:-redis://redis:6379/0}
       CAMO_KEY: ${CAMO_KEY}
       TYYOJ_INTERNAL_BROADCAST_SECRET: ${TYYOJ_INTERNAL_BROADCAST_SECRET}
+      TYYOJ_MEDIA_MATH_ENGINE: ${TYYOJ_MEDIA_MATH_ENGINE:-mathjax}
     volumes:
       - media_data:/var/lib/tyyoj/media:ro,Z
     deploy:
