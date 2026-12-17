@@ -142,7 +142,7 @@ overrides = {
     "INITIAL_OWNER_EMAIL": owner_e,
     "INITIAL_OWNER_PASSWORD": owner_p,
     "TYYOJ_GHCR_OWNER": os.environ.get("TYYOJ_GHCR_OWNER", "toiyeuyuriiiiionlinejudge"),
-    "TYYOJ_IMAGE_TAG": os.environ.get("TYYOJ_IMAGE_TAG", "v1.1.2"),
+    "TYYOJ_IMAGE_TAG": os.environ.get("TYYOJ_IMAGE_TAG", "v1.1.3"),
     "TYYOJ_SRC_REF": os.environ.get("TYYOJ_SRC_REF", "main"),
     "TYYOJ_PODMAN_SOCK": os.environ.get("TYYOJ_PODMAN_SOCK", f"/run/user/{os.getuid()}/podman/podman.sock"),
     "TYYOJ_BACKUP_HOST_DIR": os.environ.get("TYYOJ_BACKUP_HOST_DIR", f"{pathlib.Path.home()}/backups/tyyoj"),
