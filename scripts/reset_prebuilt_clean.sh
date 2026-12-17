@@ -45,7 +45,12 @@ if command -v podman >/dev/null 2>&1; then
     [[ -n "$orphan_j" ]] || continue
     podman stop --ignore --time 15 "$orphan_j" >/dev/null 2>&1 || true
     podman rm -f --ignore "$orphan_j" >/dev/null 2>&1 || true
-  done < <(podman ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^tyyoj-judge-' || true)
+  done < <(
+    {
+      podman ps -a --filter "label=tyyoj.managed=true" --format '{{.Names}}' 2>/dev/null || true
+      podman ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^tyyoj-(judge|ide-runner)-' || true
+    } | sort -u
+  )
 
   for v in pg_data redis_data problems_data media_data avatars_data cloudflared_data; do
     podman volume exists "tyyoj_${v}" 2>/dev/null && podman volume rm -f "tyyoj_${v}" >/dev/null 2>&1 || true

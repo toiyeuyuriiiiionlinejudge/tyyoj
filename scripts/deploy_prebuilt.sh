@@ -240,8 +240,9 @@ else
   done
 fi
 
-# Keep localhost/tyyoj-judge:latest tagged for dynamic judge spawning from backend UI.
+# Keep localhost/tyyoj-judge:latest & localhost/tyyoj-ide-runner:latest tagged for dynamic worker spawning from Admin UI.
 podman tag "$JUDGE_IMAGE" localhost/tyyoj-judge:latest
+podman tag "$IDE_IMAGE" localhost/tyyoj-ide-runner:latest
 
 # Extract baked /app/assets from prebuilt backend image for Nginx /media/logo.webp & sample PDF.
 tmp_assets_cid=""
@@ -329,13 +330,8 @@ else
   echo "[ok] Baseline seed complete"
 fi
 
-# Swap frontend bundle atomically & start all application containers
-for orphan_j in $(podman ps -a --format '{{.Names}}' 2>/dev/null | grep -E '^tyyoj-judge-tyyoj-judge-' || true); do
-  podman stop --ignore --time 30 "$orphan_j"
-  podman rm --ignore "$orphan_j"
-done
-
-prod_apps=(tyyoj-nginx-prod tyyoj-backup-prod tyyoj-judge-prod tyyoj-backend-prod tyyoj-ide-runner-prod
+# Swap frontend bundle atomically & recreate core containers (preserve all managed Judge & IDE Runner containers)
+prod_apps=(tyyoj-nginx-prod tyyoj-backup-prod tyyoj-backend-prod
            tyyoj-realtime-prod tyyoj-media-prod tyyoj-docs-prod)
 for app in "${prod_apps[@]}"; do
   podman stop --ignore --time 30 "$app"
@@ -351,7 +347,7 @@ for app in "${prod_apps[@]}"; do
 done
 
 podman-compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" up -d --no-build --no-deps \
-  tyyoj-ide-runner tyyoj-backend tyyoj-judge tyyoj-realtime tyyoj-media tyyoj-docs tyyoj-backup nginx
+  tyyoj-backend tyyoj-realtime tyyoj-media tyyoj-docs tyyoj-backup nginx
 
 http_port_actual="$(podman port tyyoj-nginx-prod 7729/tcp || true)"
 bridge_port_actual="$(podman port tyyoj-backend-prod 9999/tcp || true)"
@@ -378,27 +374,43 @@ ok = (
     and data.get("environment") == "production"
     and data.get("database") == "up"
     and data.get("redis") == "up"
-    and data.get("ide_runner") == "up"
-    and int(data.get("online_judges", 0)) >= 1
 )
 sys.exit(0 if ok else 1)
 PYEOF
   then
-    echo "[ok] TYYOJ prebuilt stack & judge healthy after ${i}s"
+    echo "[ok] TYYOJ prebuilt core stack healthy after ${i}s"
     break
   fi
   if [[ "$i" -eq 90 ]]; then
     echo "ERROR: Health check did not pass within 90s (${health_url})" >&2
     curl -s "$health_url" || true
     podman logs tyyoj-backend-prod 2>/dev/null | tail -25 || true
-    podman logs tyyoj-judge-prod 2>/dev/null | tail -25 || true
     podman logs tyyoj-nginx-prod 2>/dev/null | tail -25 || true
     exit 1
   fi
   sleep 1
 done
 
-for c in tyyoj-postgres-prod tyyoj-redis-prod tyyoj-ide-runner-prod tyyoj-backend-prod tyyoj-judge-prod tyyoj-realtime-prod tyyoj-media-prod tyyoj-docs-prod tyyoj-backup-prod tyyoj-nginx-prod; do
+for w in $(seq 1 25); do
+  hb="$(curl -sf "$health_url" 2>/dev/null || true)"
+  if [[ -n "$hb" ]] && python3 - "$hb" <<'PYEOF'
+import json, sys
+try:
+    d = json.loads(sys.argv[1])
+except Exception:
+    sys.exit(1)
+need_j = int(d.get("configured_judges", 0)) > 0 and int(d.get("online_judges", 0)) == 0
+need_r = int(d.get("configured_ide_runners", 0)) > 0 and int(d.get("online_ide_runners", 0)) == 0
+sys.exit(1 if (need_j or need_r) else 0)
+PYEOF
+  then
+    echo "[ok] Managed workers reconciled: $(printf '%s' "$hb")"
+    break
+  fi
+  sleep 1
+done
+
+for c in tyyoj-postgres-prod tyyoj-redis-prod tyyoj-backend-prod tyyoj-realtime-prod tyyoj-media-prod tyyoj-docs-prod tyyoj-backup-prod tyyoj-nginx-prod; do
   podman update --restart=unless-stopped "$c" >/dev/null 2>&1 || true
 done
 
